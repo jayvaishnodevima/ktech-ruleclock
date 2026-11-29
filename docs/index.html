@@ -38,6 +38,7 @@
             <div class="form-row"><div><label for="as-of">As of</label><input id="as-of" type="date" required value="2026-02-01"></div><div><label for="topic">Topic <span class="optional">optional</span></label><input id="topic" type="text" placeholder="refund"></div></div>
             <button class="button primary query-button" type="submit">Find applicable passages <span>→</span></button>
           </form>
+          <button id="export-result" class="button export result-export" type="button" hidden>Download query result ↓</button>
           <div id="results" class="results" aria-live="polite"></div>
           <p class="footnote">RuleClock retrieves evidence. It does not decide legal meaning, extract dates from prose, or resolve a conflicting policy for you.</p>
         </section>

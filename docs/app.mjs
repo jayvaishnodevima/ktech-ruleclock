@@ -1,4 +1,4 @@
-import {audit, parseMarkdown, query} from './core.mjs';
+import {audit, parseMarkdown, query, queryExportPayload} from './core.mjs';
 
 const $ = selector => document.querySelector(selector);
 const el = (tag, className = '', content = '') => {
@@ -13,6 +13,17 @@ const sample = [
   {id:'refund-2026', topic:'refund', effective_from:'2026-01-01', supersedes:'refund-2025', text:'Refund requests are accepted within 14 days of purchase.', source:'sample/refund-2026.md'}
 ];
 let documents = structuredClone(sample);
+let currentQueryExport = null;
+
+function downloadJson(filename, value) {
+  const blob = new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function renderReview() {
   const issues = audit(documents);
@@ -100,8 +111,18 @@ function showResult(result) {
 
 $('#query-form').addEventListener('submit', event => {
   event.preventDefault();
-  try { showResult(query(documents, $('#question').value, $('#as-of').value, $('#topic').value.trim())); }
-  catch (error) { $('#results').replaceChildren(el('div','status review_required',error.message)); }
+  const question = $('#question').value;
+  const asOf = $('#as-of').value;
+  try {
+    const result = query(documents, question, asOf, $('#topic').value.trim());
+    currentQueryExport = queryExportPayload(question, asOf, result);
+    showResult(result);
+    $('#export-result').hidden = false;
+  } catch (error) {
+    currentQueryExport = null;
+    $('#export-result').hidden = true;
+    $('#results').replaceChildren(el('div','status review_required',error.message));
+  }
 });
 
 $('#files').addEventListener('change', async event => {
@@ -122,6 +143,8 @@ $('#files').addEventListener('change', async event => {
     $('#import-message').textContent = `Imported ${imported.length} document${imported.length === 1 ? '' : 's'}. Review the metadata below.`;
     render();
     $('#results').replaceChildren();
+    currentQueryExport = null;
+    $('#export-result').hidden = true;
   } catch (error) { $('#import-message').textContent = error.message; }
   event.target.value = '';
 });
@@ -130,10 +153,10 @@ $('#sample').addEventListener('click', () => {documents = structuredClone(sample
 $('#conflict-sample').addEventListener('click', () => {documents = [...structuredClone(sample), {id:'refund-parallel',topic:'refund',effective_from:'2026-01-15',text:'Refund requests are accepted within 7 days.',source:'sample/parallel.md'}]; $('#import-message').textContent = 'Loaded an example with two active versions.'; render(); $('#query-form').requestSubmit();});
 $('#export').addEventListener('click', () => {
   const issues = audit(documents);
-  const blob = new Blob([JSON.stringify({documents,review:{required:Boolean(issues.length),issues}},null,2)+'\n'],{type:'application/json'});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a'); link.href = url; link.download = 'ruleclock-manifest.json'; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadJson('ruleclock-manifest.json', {documents,review:{required:Boolean(issues.length),issues}});
+});
+$('#export-result').addEventListener('click', () => {
+  if (currentQueryExport) downloadJson(`ruleclock-query-${currentQueryExport.as_of}.json`, currentQueryExport);
 });
 
 render();

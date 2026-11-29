@@ -99,3 +99,13 @@ export function query(documents, question, asOf, topic = "") {
     .map(t => ({topic: t, ids: active.filter(d => d.topic === t).map(d => d.id).sort()}));
   return {status: conflicts.length ? "ambiguous" : matches.length ? "matched" : "no_match", issues, matches, conflicts};
 }
+
+export function queryExportPayload(question, asOf, result) {
+  return {
+    question,
+    as_of: asOf,
+    status: result.status,
+    matches: result.matches,
+    conflict_ids: [...new Set(result.conflicts.flatMap(conflict => conflict.ids))],
+  };
+}
