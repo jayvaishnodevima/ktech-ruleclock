@@ -25,6 +25,20 @@ test('missing metadata blocks retrieval and parser preserves text', () => {
   assert.ok(audit([document]).some(i => i.field === 'effective_from'));
 });
 
+test('metadata errors include the filename and one-based frontmatter line', () => {
+  const cases = [
+    ['topic refund', 'invalid metadata in nested/policy.md:2: topic refund'],
+    ['unknown: value', 'unknown metadata key in nested/policy.md:2: unknown'],
+    ['topic: refund\ntopic: returns', 'duplicate metadata key in nested/policy.md:3: topic'],
+  ];
+  for (const [frontmatter, expected] of cases) {
+    assert.throws(
+      () => parseMarkdown(`---\n${frontmatter}\n---\nSynthetic policy.`, 'nested/policy.md'),
+      error => error.message === expected,
+    );
+  }
+});
+
 test('invalid date and unknown parent need review', () => {
   assert.ok(audit([{id:'x',topic:'refund',effective_from:'2026-02-30',supersedes:'missing',text:'Refund.'}]).some(i => i.type === 'invalid_date'));
 });

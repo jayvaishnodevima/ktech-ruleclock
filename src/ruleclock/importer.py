@@ -20,13 +20,17 @@ def parse_document(path: Path, base: Path) -> tuple[dict, list[dict]]:
         header, separator, body = raw[4:].partition("\n---\n")
         if not separator:
             raise ValueError(f"unterminated metadata block: {relative}")
-        for line in header.splitlines():
+        for line_number, line in enumerate(header.splitlines(), start=2):
             if not line.strip():
                 continue
             key, colon, value = line.partition(":")
             key = key.strip()
-            if not colon or key not in METADATA or key in meta:
-                raise ValueError(f"invalid or duplicate metadata in {relative}: {line}")
+            if not colon or not key:
+                raise ValueError(f"invalid metadata in {relative}:{line_number}: {line}")
+            if key not in METADATA:
+                raise ValueError(f"unknown metadata key in {relative}:{line_number}: {key}")
+            if key in meta:
+                raise ValueError(f"duplicate metadata key in {relative}:{line_number}: {key}")
             meta[key] = value.strip()
     elif raw.startswith("---"):
         raise ValueError(f"metadata must start with --- on its own line: {relative}")

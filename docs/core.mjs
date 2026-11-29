@@ -11,14 +11,16 @@ export function parseMarkdown(content, filename) {
   if (body.startsWith("---\n")) {
     const end = body.indexOf("\n---\n", 4);
     if (end < 0) throw new Error(`${filename}: unfinished metadata block`);
-    for (const line of body.slice(4, end).split("\n")) {
+    for (const [index, line] of body.slice(4, end).split("\n").entries()) {
       if (!line.trim()) continue;
-      const index = line.indexOf(":");
-      if (index < 0) throw new Error(`${filename}: invalid metadata line`);
-      const key = line.slice(0, index).trim();
-      if (!/^(id|topic|effective_from|effective_to|supersedes|title)$/.test(key) || key in metadata)
-        throw new Error(`${filename}: unknown or duplicate metadata: ${key}`);
-      metadata[key] = line.slice(index + 1).trim();
+      const lineNumber = index + 2;
+      const separator = line.indexOf(":");
+      const key = separator < 0 ? "" : line.slice(0, separator).trim();
+      if (separator < 0 || !key) throw new Error(`invalid metadata in ${filename}:${lineNumber}: ${line}`);
+      if (!/^(id|topic|effective_from|effective_to|supersedes|title)$/.test(key))
+        throw new Error(`unknown metadata key in ${filename}:${lineNumber}: ${key}`);
+      if (key in metadata) throw new Error(`duplicate metadata key in ${filename}:${lineNumber}: ${key}`);
+      metadata[key] = line.slice(separator + 1).trim();
     }
     body = body.slice(end + 5);
   }

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from ruleclock import applicable, ask, audit, validate
-from ruleclock.importer import import_directory
+from ruleclock.importer import import_directory, parse_document
 
 
 DOCS = [
@@ -47,6 +47,26 @@ class RuleClockTests(unittest.TestCase):
             self.assertTrue(result["review"]["required"])
             self.assertEqual(result["documents"][0]["source"], "one.md")
             self.assertEqual({i["field"] for i in result["review"]["issues"]}, {"topic", "effective_from"})
+
+    def test_import_errors_include_relative_path_and_frontmatter_line(self):
+        cases = [
+            ("topic refund", "invalid metadata in nested/policy.md:2: topic refund"),
+            ("unknown: value", "unknown metadata key in nested/policy.md:2: unknown"),
+            (
+                "topic: refund\ntopic: returns",
+                "duplicate metadata key in nested/policy.md:3: topic",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "nested" / "policy.md"
+            path.parent.mkdir()
+            for frontmatter, expected in cases:
+                with self.subTest(frontmatter=frontmatter):
+                    path.write_text(f"---\n{frontmatter}\n---\nSynthetic policy.")
+                    with self.assertRaises(ValueError) as raised:
+                        parse_document(path, root)
+                    self.assertEqual(str(raised.exception), expected)
 
     def test_import_reports_overlap(self):
         with tempfile.TemporaryDirectory() as directory:
